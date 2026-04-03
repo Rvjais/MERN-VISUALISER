@@ -1,0 +1,34 @@
+{
+    "name": "mern-visualizer",
+    "version": "1.0.0",
+    "description": "Full-stack code visualizer for MERN apps",
+    "main": "src/index.js",
+    "bin": {
+        "mern-visualizer": "./bin/cli.js"
+    },
+    "files": [
+        "bin",
+        "src",
+        "dist",
+        "README.md"
+    ],
+    "type": "module",
+    "scripts": {
+        "start": "node ./bin/cli.js",
+        "clean": "rm -rf dist",
+        "build": "npm run clean && mkdir -p dist/dashboard && cp -r ../dashboard/dist/* dist/dashboard/",
+        "prepublishOnly": "npm run build"
+    },
+    "dependencies": {
+        "@babel/parser": "^7.23.0",
+        "@babel/traverse": "^7.23.0",
+        "chalk": "^5.3.0",
+        "commander": "^11.1.0",
+        "cors": "^2.8.5",
+        "express": "^4.18.2",
+        "fast-glob": "^3.3.1",
+        "mongodb": "^7.1.1",
+        "ora": "^7.0.1",
+        "socket.io": "^4.8.3"
+    }
+}

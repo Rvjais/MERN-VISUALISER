@@ -1,0 +1,11 @@
+{
+    "name": "mern-visualizer-workspace",
+    "private": true,
+    "workspaces": [
+        "packages/*"
+    ],
+    "scripts": {
+        "dev": "node ./packages/cli/bin/cli.js scan",
+        "build": "npm run build --workspace=packages/dashboard && npm run build --workspace=packages/cli"
+    }
+}

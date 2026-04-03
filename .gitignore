@@ -1,0 +1,12 @@
+node_modules
+dist
+.env
+.DS_Store
+*.log
+visualizer-report.html
+architecture-report.html
+.vscode
+.idea
+build
+coverage
+package-lock.json
