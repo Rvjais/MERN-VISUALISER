@@ -1,10 +1,10 @@
 {
     "name": "fullstack-code-visualiser",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Full-stack code visualizer for MERN apps",
     "main": "src/index.js",
     "bin": {
-        "mern-visualizer": "./bin/cli.js"
+        "fullstack-code-visualiser": "./bin/cli.js"
     },
     "files": [
         "bin",

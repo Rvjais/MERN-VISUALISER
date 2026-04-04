@@ -5,7 +5,7 @@ const BootScreen = ({ onComplete }) => {
     const [showHeart, setShowHeart] = useState(false);
 
     const logLines = [
-        "> INITIALIZING MERN-VISUALIZER CORE...",
+        "> INITIALIZING FULLSTACK-VISUALISER CORE...",
         "> ACCESSING AST SCANNERS... [OK]",
         "> LOADING DYNAMIC MAPPER... [OK]",
         "> CONNECTING PULSE ENGINE... [OK]",
@@ -41,7 +41,7 @@ const BootScreen = ({ onComplete }) => {
             <div className="scanline"></div>
 
             <h1 style={{ fontSize: '3rem', margin: '0 0 20px', letterSpacing: '10px', fontWeight: 'bold' }}>
-                MERN VISUALIZER
+                FULLSTACK VISUALISER
             </h1>
 
             <div style={{ width: '400px', height: '200px', textAlign: 'left', fontSize: '0.9rem' }}>

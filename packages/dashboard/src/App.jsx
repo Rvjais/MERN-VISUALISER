@@ -157,7 +157,7 @@ function FlowSystem() {
 
         {/* Controls — fixed, never scrolls */}
         <div style={{ padding: '14px 16px', flexShrink: 0 }}>
-          <h2 style={{ margin: 0, fontSize: '1.05rem', color: '#00ff41', textShadow: '0 0 5px rgba(0,255,65,0.5)' }}>MERN Visualizer (V2)</h2>
+          <h2 style={{ margin: 0, fontSize: '1.05rem', color: '#00ff41', textShadow: '0 0 5px rgba(0,255,65,0.5)' }}>Fullstack Code Visualiser</h2>
           <p style={{ margin: '3px 0 10px', fontSize: '0.7rem', color: '#00aa2b' }}>[SYSTEM_TRACE_ACTIVE: CLK_NODE]</p>
 
           <input type="text" placeholder="Search paths or models..." value={searchQuery}

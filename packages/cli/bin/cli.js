@@ -24,7 +24,7 @@ const __dirname = path.dirname(__filename);
 const program = new Command();
 
 program
-    .name('mern-visualizer')
+    .name('fullstack-code-visualiser')
     .description('A CLI to visualize MERN stack architecture dynamically')
     .version('1.0.0');
 
