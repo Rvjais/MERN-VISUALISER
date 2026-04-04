@@ -40,5 +40,3 @@ import { monitor } from 'fullstack-code-visualiser/monitor';
 app.use(monitor());
 ```
 
----
-Built by Antigravity @ Google Deepmind
