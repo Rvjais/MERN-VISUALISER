@@ -1,7 +1,7 @@
 # MERN Visualizer ⚡
 ### Full-Stack Architecture Observability for Modern Web Apps
 
-[![NPM Version](https://img.shields.io/npm/v/mern-visualizer.svg)](https://www.npmjs.com/package/mern-visualizer)
+[![NPM Version](https://img.shields.io/npm/v/fullstack-code-visualiser.svg)](https://www.npmjs.com/package/fullstack-code-visualiser)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 **MERN Visualizer** is a professional-grade observability tool that automatically maps your entire application's architecture. It traces everything from React UI components to Express routes and MongoDB schemas, providing a real-time, interactive graph of your data flow.
@@ -40,7 +40,7 @@ Static code and documentation often lie. MERN Visualizer tells the truth by scan
 ### 1. Installation
 Install globally via NPM:
 ```bash
-npm install -g mern-visualizer
+npm install -g fullstack-code-visualiser
 ```
 
 ### 2. Visualize your project
@@ -64,7 +64,7 @@ To enable real-time request flashing on the dashboard, add our tiny middleware t
 
 ```javascript
 // On your Express/Node server
-import { monitor } from 'mern-visualizer/monitor';
+import { monitor } from 'fullstack-code-visualiser/monitor';
 app.use(monitor());
 ```
 

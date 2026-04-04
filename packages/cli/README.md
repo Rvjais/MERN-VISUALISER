@@ -11,7 +11,7 @@ A professional-grade full-stack observability tool that automatically generates 
 
 ## Installation
 ```bash
-npm install -g mern-visualizer
+npm install -g fullstack-code-visualiser
 ```
 
 ## Usage
@@ -36,7 +36,7 @@ mern-visualizer export
 To see live traffic flashes in the dashboard, add our tiny middleware to your server:
 
 ```javascript
-import { monitor } from 'mern-visualizer/monitor';
+import { monitor } from 'fullstack-code-visualiser/monitor';
 app.use(monitor());
 ```
 

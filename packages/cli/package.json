@@ -1,5 +1,5 @@
 {
-    "name": "mern-visualizer",
+    "name": "fullstack-code-visualiser",
     "version": "1.0.0",
     "description": "Full-stack code visualizer for MERN apps",
     "main": "src/index.js",
