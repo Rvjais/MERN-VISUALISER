@@ -24,18 +24,19 @@ const __dirname = path.dirname(__filename);
 const program = new Command();
 
 program
-    .name('fullstack-code-visualiser')
-    .description('A CLI to visualize MERN stack architecture dynamically')
-    .version('1.0.0');
+    .name('visualise-it')
+    .description('A CLI to visualize your full-stack architecture dynamically')
+    .version('2.0.0');
 
 program
     .command('scan')
     .description('Scan the current directory and start the visualization dashboard')
     .option('--db <uri>', 'Live MongoDB URI to infer true schemas directly from production data')
+    .option('--db-type <type>', 'Database type: mongo, sql, postgresql, or auto (default: auto)', 'auto')
     .action(async (options) => {
         const spinner = ora('Scanning project files...').start();
 
-        const files = await glob('**/*.{js,jsx,ts,tsx}', {
+        const files = await glob('**/*.{js,jsx,ts,tsx,prisma,sql}', {
             ignore: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**'],
             absolute: true
         });
@@ -46,10 +47,12 @@ program
         spinner.text = 'Parsing Express Backend...';
         const beRoutes = scanBackend(files);
 
-        spinner.text = 'Parsing Mongoose DB...';
-        const dbModels = scanDatabase(files);
+        const dbTypeLabel = options.dbType === 'auto' ? 'auto-detecting' : options.dbType;
+        spinner.text = `Parsing Database (${dbTypeLabel})...`;
+        const dbModels = scanDatabase(files, options.dbType);
+        spinner.text = `Database scan complete: ${dbModels.length} model(s) found`;
 
-        if (options.db) {
+        if (options.db && (options.dbType === 'auto' || options.dbType === 'mongo')) {
             spinner.text = 'Connecting to MongoDB for Live Schema Inference...';
             const liveSchemas = await inferMongoSchemas(options.db);
             Object.keys(liveSchemas).forEach(colName => {
@@ -57,9 +60,11 @@ program
                 if (existing) {
                     existing.schema = liveSchemas[colName];
                 } else {
-                    dbModels.push({ file: 'Live-DB', modelName: colName, schema: liveSchemas[colName] });
+                    dbModels.push({ file: 'Live-DB', modelName: colName, schema: liveSchemas[colName], dbType: 'mongo' });
                 }
             });
+        } else if (options.db && options.dbType !== 'mongo') {
+            spinner.warn(chalk.yellow(`--db flag is for MongoDB only. Current db-type is "${options.dbType}". Skipping live inference.`));
         }
 
         spinner.text = 'Mapping File Dependencies...';
@@ -101,7 +106,7 @@ program
                     if (existing) {
                         existing.schema = liveSchemas[colName];
                     } else {
-                        dbModels.push({ file: 'Live-DB', modelName: colName, schema: liveSchemas[colName] });
+                        dbModels.push({ file: 'Live-DB', modelName: colName, schema: liveSchemas[colName], dbType: 'mongo' });
                     }
                 });
                 graphData = generateGraph(feCalls, beRoutes, dbModels, depGraph);
@@ -117,10 +122,9 @@ program
             res.sendStatus(200);
         });
 
-        // Resolve dashboard path: support both Monorepo Dev and Published NPM package structure
-        let dashboardPath = path.join(__dirname, '../dist/dashboard'); // Published structure
+        let dashboardPath = path.join(__dirname, '../dist/dashboard');
         if (!fs.existsSync(dashboardPath)) {
-            dashboardPath = path.join(__dirname, '../../dashboard/dist'); // Monorepo Dev structure
+            dashboardPath = path.join(__dirname, '../../dashboard/dist');
         }
 
         if (fs.existsSync(dashboardPath)) {
@@ -140,19 +144,20 @@ program
     .command('export')
     .description('Generate a standalone offline architecture-report.html')
     .option('--db <uri>', 'Live MongoDB URI to infer true schemas directly from production data')
+    .option('--db-type <type>', 'Database type: mongo, sql, postgresql, or auto (default: auto)', 'auto')
     .action(async (options) => {
         const spinner = ora('Scanning project files for static export...').start();
 
-        const files = await glob('**/*.{js,jsx,ts,tsx}', {
+        const files = await glob('**/*.{js,jsx,ts,tsx,prisma,sql}', {
             ignore: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**'],
             absolute: true
         });
 
         const feCalls = scanFrontend(files);
         const beRoutes = scanBackend(files);
-        const dbModels = scanDatabase(files);
+        const dbModels = scanDatabase(files, options.dbType);
 
-        if (options.db) {
+        if (options.db && (options.dbType === 'auto' || options.dbType === 'mongo')) {
             spinner.text = 'Connecting to MongoDB for Live Schema Inference...';
             const liveSchemas = await inferMongoSchemas(options.db);
             Object.keys(liveSchemas).forEach(colName => {
@@ -160,7 +165,7 @@ program
                 if (existing) {
                     existing.schema = liveSchemas[colName];
                 } else {
-                    dbModels.push({ file: 'Live-DB', modelName: colName, schema: liveSchemas[colName] });
+                    dbModels.push({ file: 'Live-DB', modelName: colName, schema: liveSchemas[colName], dbType: 'mongo' });
                 }
             });
         }
@@ -168,7 +173,6 @@ program
         const depGraph = getDependencyGraph(files);
         const graphData = generateGraph(feCalls, beRoutes, dbModels, depGraph);
 
-        // Resolve dashboard path: support both Monorepo Dev and Published NPM package structure
         let dashboardHtmlPath = path.join(__dirname, '../dist/dashboard/index.html');
         if (!fs.existsSync(dashboardHtmlPath)) {
             dashboardHtmlPath = path.join(__dirname, '../../dashboard/dist/index.html');

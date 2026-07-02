@@ -32,6 +32,7 @@ export default function SidePanel({ node, onClose }) {
             </div>
 
             <p style={{ margin: '0 0 5px 0', fontSize: '0.875rem' }}><strong>Type:</strong> {node.type}</p>
+            {node.data?.dbType && <p style={{ margin: '0 0 5px 0', fontSize: '0.875rem' }}><strong>Database:</strong> {node.data.dbType.toUpperCase()}</p>}
             {node.file && <p style={{ margin: '0 0 20px 0', fontSize: '0.75rem', color: '#888' }}>{node.file}</p>}
 
             {node.data?.schema && (

@@ -1,11 +1,20 @@
 {
-    "name": "fullstack-code-visualiser",
-    "version": "1.0.2",
-    "description": "Full-stack code visualizer for MERN apps",
+    "name": "visualise-it",
+    "version": "2.0.0",
+    "description": "Universal full-stack architecture visualizer for any tech stack",
     "main": "src/index.js",
     "bin": {
-        "fullstack-code-visualiser": "./bin/cli.js"
+        "visualise-it": "bin/cli.js"
     },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Rvjais/MERN-VISUALISER.git"
+    },
+    "bugs": {
+        "url": "https://github.com/Rvjais/MERN-VISUALISER/issues"
+    },
+    "homepage": "https://github.com/Rvjais/MERN-VISUALISER#readme",
+    "license": "MIT",
     "files": [
         "bin",
         "src",

@@ -5,11 +5,11 @@ const BootScreen = ({ onComplete }) => {
     const [showHeart, setShowHeart] = useState(false);
 
     const logLines = [
-        "> INITIALIZING FULLSTACK-VISUALISER CORE...",
+        "> INITIALIZING VISUALISE-IT CORE...",
         "> ACCESSING AST SCANNERS... [OK]",
         "> LOADING DYNAMIC MAPPER... [OK]",
         "> CONNECTING PULSE ENGINE... [OK]",
-        "> BYPASSING INFRASTRUCTURE LAYERS...",
+        "> DETECTING DATABASE TYPE...",
         "> ARCHITECTURE MAP DECRYPTED.",
         "> WELCOME TO THE CORE."
     ];
@@ -41,7 +41,7 @@ const BootScreen = ({ onComplete }) => {
             <div className="scanline"></div>
 
             <h1 style={{ fontSize: '3rem', margin: '0 0 20px', letterSpacing: '10px', fontWeight: 'bold' }}>
-                FULLSTACK VISUALISER
+                VISUALISE-IT
             </h1>
 
             <div style={{ width: '400px', height: '200px', textAlign: 'left', fontSize: '0.9rem' }}>

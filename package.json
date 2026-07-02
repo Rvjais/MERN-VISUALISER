@@ -1,5 +1,5 @@
 {
-    "name": "mern-visualizer-workspace",
+    "name": "visualise-it-workspace",
     "private": true,
     "workspaces": [
         "packages/*"
@@ -7,5 +7,8 @@
     "scripts": {
         "dev": "node ./packages/cli/bin/cli.js scan",
         "build": "npm run build --workspace=packages/dashboard && npm run build --workspace=packages/cli"
+    },
+    "dependencies": {
+        "esbuild": "^0.28.1"
     }
 }
