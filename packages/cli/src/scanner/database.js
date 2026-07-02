@@ -30,9 +30,12 @@ function parseNodeValue(node) {
     return 'Type';
 }
 
-function scanMongoose(files) {
+function scanMongoose(files, onProgress) {
     const models = [];
+    const total = files.length;
+    let done = 0;
     files.forEach(file => {
+        if (onProgress) onProgress(++done, total);
         try {
             const code = fs.readFileSync(file, 'utf-8');
             const ast = parser.parse(code, {
@@ -71,9 +74,12 @@ function scanMongoose(files) {
     return models;
 }
 
-function scanSequelize(files) {
+function scanSequelize(files, onProgress) {
     const models = [];
+    const total = files.length;
+    let done = 0;
     files.forEach(file => {
+        if (onProgress) onProgress(++done, total);
         try {
             const code = fs.readFileSync(file, 'utf-8');
             if (!code.includes('sequelize') && !code.includes('Sequelize')) return;
@@ -114,9 +120,12 @@ function scanSequelize(files) {
     return models;
 }
 
-function scanTypeORM(files) {
+function scanTypeORM(files, onProgress) {
     const models = [];
+    const total = files.length;
+    let done = 0;
     files.forEach(file => {
+        if (onProgress) onProgress(++done, total);
         try {
             const code = fs.readFileSync(file, 'utf-8');
             if (!code.includes('Entity') && !code.includes('entity') && !code.includes('Column') && !code.includes('PrimaryGeneratedColumn')) return;
@@ -183,10 +192,13 @@ function scanTypeORM(files) {
     return models;
 }
 
-function scanKnex(files) {
+function scanKnex(files, onProgress) {
     const models = [];
     const seen = new Set();
+    const total = files.length;
+    let done = 0;
     files.forEach(file => {
+        if (onProgress) onProgress(++done, total);
         try {
             const code = fs.readFileSync(file, 'utf-8');
             if (!code.includes('knex') && !code.includes('schema')) return;
@@ -232,9 +244,12 @@ function scanKnex(files) {
     return models;
 }
 
-function scanPrisma(files) {
+function scanPrisma(files, onProgress) {
     const models = [];
+    const total = files.length;
+    let done = 0;
     files.forEach(file => {
+        if (onProgress) onProgress(++done, total);
         if (!file.endsWith('.prisma')) return;
         try {
             const code = fs.readFileSync(file, 'utf-8');
@@ -269,10 +284,13 @@ function scanPrisma(files) {
     return models;
 }
 
-function scanPrismaUsage(files) {
+function scanPrismaUsage(files, onProgress) {
     const models = [];
     const seen = new Set();
+    const total = files.length;
+    let done = 0;
     files.forEach(file => {
+        if (onProgress) onProgress(++done, total);
         try {
             const code = fs.readFileSync(file, 'utf-8');
             if (!code.includes('prisma')) return;
@@ -303,11 +321,14 @@ function scanPrismaUsage(files) {
     return models;
 }
 
-function scanPostgres(files) {
+function scanPostgres(files, onProgress) {
     const models = [];
     const seenTables = new Set();
+    const total = files.length;
+    let done = 0;
 
     files.forEach(file => {
+        if (onProgress) onProgress(++done, total);
         try {
             const code = fs.readFileSync(file, 'utf-8');
             if (!code.includes('pg') && !code.includes('postgres') && !code.includes('Pool') && !code.includes('Client') && !code.includes('SELECT') && !code.includes('INSERT') && !code.includes('CREATE TABLE')) return;
@@ -437,37 +458,46 @@ function detectDbTypeFromFiles(files) {
     return 'auto';
 }
 
-export function scanDatabase(files, dbType = 'auto') {
+export function scanDatabase(files, dbType = 'auto', onProgress) {
     const models = [];
+    const total = files.length;
+
+    function track(prefix) {
+        let done = 0;
+        return (n, t) => {
+            done = n;
+            if (onProgress) onProgress(done, total, prefix);
+        };
+    }
 
     if (dbType === 'auto') {
         dbType = detectDbTypeFromFiles(files);
     }
 
     if (dbType === 'mongo' || dbType === 'auto') {
-        models.push(...scanMongoose(files));
+        models.push(...scanMongoose(files, track('Mongoose')));
     }
 
     if (dbType === 'sql' || dbType === 'auto') {
-        models.push(...scanSequelize(files));
-        models.push(...scanTypeORM(files));
-        models.push(...scanKnex(files));
-        models.push(...scanPrisma(files));
-        models.push(...scanPrismaUsage(files));
+        models.push(...scanSequelize(files, track('Sequelize')));
+        models.push(...scanTypeORM(files, track('TypeORM')));
+        models.push(...scanKnex(files, track('Knex')));
+        models.push(...scanPrisma(files, track('Prisma')));
+        models.push(...scanPrismaUsage(files, track('Prisma')));
     }
 
     if (dbType === 'postgresql' || dbType === 'auto') {
-        models.push(...scanPostgres(files));
+        models.push(...scanPostgres(files, track('PostgreSQL')));
     }
 
     if (models.length === 0 && dbType === 'auto') {
-        models.push(...scanMongoose(files));
-        models.push(...scanSequelize(files));
-        models.push(...scanTypeORM(files));
-        models.push(...scanKnex(files));
-        models.push(...scanPrisma(files));
-        models.push(...scanPrismaUsage(files));
-        models.push(...scanPostgres(files));
+        models.push(...scanMongoose(files, track('Mongoose')));
+        models.push(...scanSequelize(files, track('Sequelize')));
+        models.push(...scanTypeORM(files, track('TypeORM')));
+        models.push(...scanKnex(files, track('Knex')));
+        models.push(...scanPrisma(files, track('Prisma')));
+        models.push(...scanPrismaUsage(files, track('Prisma')));
+        models.push(...scanPostgres(files, track('PostgreSQL')));
     }
 
     return models;

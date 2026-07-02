@@ -5,10 +5,13 @@ import path from 'path';
 
 const traverse = traverseModule.default;
 
-export function getDependencyGraph(files) {
+export function getDependencyGraph(files, onProgress) {
     const graph = {};
+    const total = files.length;
+    let done = 0;
 
     files.forEach(file => {
+        if (onProgress) onProgress(++done, total);
         graph[file] = [];
         try {
             const code = fs.readFileSync(file, 'utf-8');

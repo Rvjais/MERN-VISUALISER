@@ -102,14 +102,17 @@ function buildGlobalAxiosRegistry(files) {
     return registry;
 }
 
-export function scanFrontend(files) {
+export function scanFrontend(files, onProgress) {
     const apiCalls = [];
     const HTTP_METHODS = ['get', 'post', 'put', 'delete', 'patch', 'request'];
+    const total = files.length;
+    let done = 0;
 
     // Build the global registry first
     const axiosRegistry = buildGlobalAxiosRegistry(files);
 
     files.forEach(file => {
+        if (onProgress) onProgress(++done, total);
         try {
             const code = fs.readFileSync(file, 'utf-8');
             const ast = parser.parse(code, { sourceType: 'module', plugins: ['jsx', 'typescript'] });

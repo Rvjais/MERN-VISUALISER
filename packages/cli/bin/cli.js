@@ -9,6 +9,7 @@ import express from 'express';
 import cors from 'cors';
 import http from 'http';
 import { Server } from 'socket.io';
+import readline from 'readline';
 import { fileURLToPath } from 'url';
 
 import { scanFrontend } from '../src/scanner/frontend.js';
@@ -20,6 +21,23 @@ import { inferMongoSchemas } from '../src/scanner/mongoInferrer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+function makeProgress(total) {
+    let lastUpdate = 0;
+    return (done, _total, label) => {
+        const now = Date.now();
+        if (now - lastUpdate < 80) return;
+        lastUpdate = now;
+        const pct = Math.round((done / total) * 100);
+        const barLen = 20;
+        const filled = Math.round((done / total) * barLen);
+        const bar = '█'.repeat(filled) + '░'.repeat(barLen - filled);
+        readline.clearLine(process.stdout, 0);
+        readline.cursorTo(process.stdout, 0);
+        const tag = label ? `${label} ` : '';
+        process.stdout.write(`${chalk.cyan(tag)}[${bar}] ${chalk.yellow(`${done}/${total}`)} (${pct}%)`);
+    };
+}
 
 const program = new Command();
 
@@ -34,26 +52,39 @@ program
     .option('--db <uri>', 'Live MongoDB URI to infer true schemas directly from production data')
     .option('--db-type <type>', 'Database type: mongo, sql, postgresql, or auto (default: auto)', 'auto')
     .action(async (options) => {
-        const spinner = ora('Scanning project files...').start();
+        let spinner = ora({ text: 'Scanning project files...', spinner: 'dots' }).start();
 
         const files = await glob('**/*.{js,jsx,ts,tsx,prisma,sql}', {
             ignore: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**'],
             absolute: true
         });
 
-        spinner.text = 'Parsing React Frontend...';
-        const feCalls = scanFrontend(files);
+        spinner.succeed(chalk.green(`Found ${chalk.bold(files.length)} source files`));
 
-        spinner.text = 'Parsing Express Backend...';
-        const beRoutes = scanBackend(files);
+        const prog = makeProgress(files.length);
+
+        process.stdout.write('\n');
+        spinner = ora({ text: 'Scanning Frontend...', spinner: 'dots' }).start();
+        const feCalls = scanFrontend(files, (done, total) => prog(done, total, 'Frontend'));
+        readline.clearLine(process.stdout, 0);
+        readline.cursorTo(process.stdout, 0);
+        spinner.succeed(chalk.green(`Frontend: ${chalk.bold(feCalls.length)} API call(s)`));
+
+        spinner = ora({ text: 'Scanning Backend...', spinner: 'dots' }).start();
+        const beRoutes = scanBackend(files, (done, total) => prog(done, total, 'Backend'));
+        readline.clearLine(process.stdout, 0);
+        readline.cursorTo(process.stdout, 0);
+        spinner.succeed(chalk.green(`Backend: ${chalk.bold(beRoutes.length)} route(s)`));
 
         const dbTypeLabel = options.dbType === 'auto' ? 'auto-detecting' : options.dbType;
-        spinner.text = `Parsing Database (${dbTypeLabel})...`;
-        const dbModels = scanDatabase(files, options.dbType);
-        spinner.text = `Database scan complete: ${dbModels.length} model(s) found`;
+        spinner = ora({ text: `Scanning Database (${dbTypeLabel})...`, spinner: 'dots' }).start();
+        const dbModels = scanDatabase(files, options.dbType, (done, total, label) => prog(done, total, label || 'Database'));
+        readline.clearLine(process.stdout, 0);
+        readline.cursorTo(process.stdout, 0);
+        spinner.succeed(chalk.green(`Database: ${chalk.bold(dbModels.length)} model(s) found`));
 
         if (options.db && (options.dbType === 'auto' || options.dbType === 'mongo')) {
-            spinner.text = 'Connecting to MongoDB for Live Schema Inference...';
+            spinner = ora({ text: 'Connecting to MongoDB for Live Schema Inference...', spinner: 'dots' }).start();
             const liveSchemas = await inferMongoSchemas(options.db);
             Object.keys(liveSchemas).forEach(colName => {
                 let existing = dbModels.find(m => m.modelName.toLowerCase() === colName.toLowerCase() || m.modelName.toLowerCase() + 's' === colName.toLowerCase() || colName.toLowerCase().startsWith(m.modelName.toLowerCase()));
@@ -63,17 +94,20 @@ program
                     dbModels.push({ file: 'Live-DB', modelName: colName, schema: liveSchemas[colName], dbType: 'mongo' });
                 }
             });
+            spinner.succeed(chalk.green(`Live schemas synced: ${chalk.bold(Object.keys(liveSchemas).length)} collection(s)`));
         } else if (options.db && options.dbType !== 'mongo') {
-            spinner.warn(chalk.yellow(`--db flag is for MongoDB only. Current db-type is "${options.dbType}". Skipping live inference.`));
+            ora().warn(chalk.yellow(`--db flag is for MongoDB only. Current db-type is "${options.dbType}". Skipping live inference.`));
         }
 
-        spinner.text = 'Mapping File Dependencies...';
-        const depGraph = getDependencyGraph(files);
+        spinner = ora({ text: 'Mapping Dependencies...', spinner: 'dots' }).start();
+        const depGraph = getDependencyGraph(files, (done, total) => prog(done, total, 'Dependencies'));
+        readline.clearLine(process.stdout, 0);
+        readline.cursorTo(process.stdout, 0);
+        spinner.succeed(chalk.green('Dependencies mapped'));
 
-        spinner.text = 'Mapping Links & Checking Orphans...';
+        spinner = ora({ text: 'Building architecture graph...', spinner: 'dots' }).start();
         let graphData = generateGraph(feCalls, beRoutes, dbModels, depGraph);
-
-        spinner.succeed(chalk.green('Scanning and Mapping complete!'));
+        spinner.succeed(chalk.green(`Graph built: ${chalk.bold(graphData.nodes.length)} nodes, ${chalk.bold(graphData.edges.length)} edges`));
 
         const app = express();
         const server = http.createServer(app);
@@ -146,19 +180,39 @@ program
     .option('--db <uri>', 'Live MongoDB URI to infer true schemas directly from production data')
     .option('--db-type <type>', 'Database type: mongo, sql, postgresql, or auto (default: auto)', 'auto')
     .action(async (options) => {
-        const spinner = ora('Scanning project files for static export...').start();
+        let spinner = ora({ text: 'Scanning project files for static export...', spinner: 'dots' }).start();
 
         const files = await glob('**/*.{js,jsx,ts,tsx,prisma,sql}', {
             ignore: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**'],
             absolute: true
         });
 
-        const feCalls = scanFrontend(files);
-        const beRoutes = scanBackend(files);
-        const dbModels = scanDatabase(files, options.dbType);
+        spinner.succeed(chalk.green(`Found ${chalk.bold(files.length)} source files`));
+
+        const prog = makeProgress(files.length);
+
+        process.stdout.write('\n');
+        spinner = ora({ text: 'Scanning Frontend...', spinner: 'dots' }).start();
+        const feCalls = scanFrontend(files, (done, total) => prog(done, total, 'Frontend'));
+        readline.clearLine(process.stdout, 0);
+        readline.cursorTo(process.stdout, 0);
+        spinner.succeed(chalk.green(`Frontend: ${chalk.bold(feCalls.length)} API call(s)`));
+
+        spinner = ora({ text: 'Scanning Backend...', spinner: 'dots' }).start();
+        const beRoutes = scanBackend(files, (done, total) => prog(done, total, 'Backend'));
+        readline.clearLine(process.stdout, 0);
+        readline.cursorTo(process.stdout, 0);
+        spinner.succeed(chalk.green(`Backend: ${chalk.bold(beRoutes.length)} route(s)`));
+
+        const dbTypeLabel = options.dbType === 'auto' ? 'auto-detecting' : options.dbType;
+        spinner = ora({ text: `Scanning Database (${dbTypeLabel})...`, spinner: 'dots' }).start();
+        const dbModels = scanDatabase(files, options.dbType, (done, total, label) => prog(done, total, label || 'Database'));
+        readline.clearLine(process.stdout, 0);
+        readline.cursorTo(process.stdout, 0);
+        spinner.succeed(chalk.green(`Database: ${chalk.bold(dbModels.length)} model(s) found`));
 
         if (options.db && (options.dbType === 'auto' || options.dbType === 'mongo')) {
-            spinner.text = 'Connecting to MongoDB for Live Schema Inference...';
+            spinner = ora({ text: 'Connecting to MongoDB for Live Schema Inference...', spinner: 'dots' }).start();
             const liveSchemas = await inferMongoSchemas(options.db);
             Object.keys(liveSchemas).forEach(colName => {
                 let existing = dbModels.find(m => m.modelName.toLowerCase() === colName.toLowerCase() || m.modelName.toLowerCase() + 's' === colName.toLowerCase() || colName.toLowerCase().startsWith(m.modelName.toLowerCase()));
@@ -168,10 +222,18 @@ program
                     dbModels.push({ file: 'Live-DB', modelName: colName, schema: liveSchemas[colName], dbType: 'mongo' });
                 }
             });
+            spinner.succeed(chalk.green(`Live schemas synced: ${chalk.bold(Object.keys(liveSchemas).length)} collection(s)`));
         }
 
-        const depGraph = getDependencyGraph(files);
+        spinner = ora({ text: 'Mapping Dependencies...', spinner: 'dots' }).start();
+        const depGraph = getDependencyGraph(files, (done, total) => prog(done, total, 'Dependencies'));
+        readline.clearLine(process.stdout, 0);
+        readline.cursorTo(process.stdout, 0);
+        spinner.succeed(chalk.green('Dependencies mapped'));
+
+        spinner = ora({ text: 'Building architecture graph...', spinner: 'dots' }).start();
         const graphData = generateGraph(feCalls, beRoutes, dbModels, depGraph);
+        spinner.succeed(chalk.green(`Graph built: ${chalk.bold(graphData.nodes.length)} nodes, ${chalk.bold(graphData.edges.length)} edges`));
 
         let dashboardHtmlPath = path.join(__dirname, '../dist/dashboard/index.html');
         if (!fs.existsSync(dashboardHtmlPath)) {

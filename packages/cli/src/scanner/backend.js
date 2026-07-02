@@ -166,9 +166,11 @@ function detectNextJsRoutes(files) {
     return routes;
 }
 
-export function scanBackend(files) {
+export function scanBackend(files, onProgress) {
     const mountMap = buildMountMap(files);
     const routes = [];
+    const total = files.length;
+    let done = 0;
 
     // Add Next.js file-based routes first
     const nextRoutes = detectNextJsRoutes(files);
@@ -177,6 +179,7 @@ export function scanBackend(files) {
     const HTTP_METHODS = ['get', 'post', 'put', 'delete', 'patch', 'all'];
 
     files.forEach(file => {
+        if (onProgress) onProgress(++done, total);
         const prefix = mountMap[file] || '';
 
         try {
