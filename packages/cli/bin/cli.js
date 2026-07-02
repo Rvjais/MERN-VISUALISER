@@ -21,6 +21,7 @@ import { inferMongoSchemas } from '../src/scanner/mongoInferrer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf-8'));
 
 function makeProgress(total) {
     let lastUpdate = 0;
@@ -44,7 +45,7 @@ const program = new Command();
 program
     .name('visualise-it')
     .description('A CLI to visualize your full-stack architecture dynamically')
-    .version('2.0.0');
+    .version(pkg.version);
 
 program
     .command('scan')
