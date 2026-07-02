@@ -194,7 +194,7 @@ program
 
 program
     .command('export')
-    .description('Generate a standalone offline architecture-report.html')
+    .description('Generate a Markdown architecture report (endpoints, models, data flow)')
     .option('--db <uri>', 'Live MongoDB URI to infer true schemas directly from production data')
     .option('--db-type <type>', 'Database type: mongo, sql, postgresql, or auto (default: auto)', 'auto')
     .action(async (options) => {
@@ -258,28 +258,117 @@ program
         readline.cursorTo(process.stdout, 0);
         spinner.succeed(chalk.green('Dependencies mapped'));
 
-        spinner = ora({ text: 'Building architecture graph...', spinner: 'dots' }).start();
-        const graphData = generateGraph(feCalls, beRoutes, dbModels, depGraph);
-        spinner.succeed(chalk.green(`Graph built: ${chalk.bold(graphData.nodes.length)} nodes, ${chalk.bold(graphData.edges.length)} edges`));
+        spinner = ora({ text: 'Building Markdown documentation...', spinner: 'dots' }).start();
 
-        let dashboardHtmlPath = path.join(__dirname, '../dist/dashboard/index.html');
-        if (!fs.existsSync(dashboardHtmlPath)) {
-            dashboardHtmlPath = path.join(__dirname, '../../dashboard/dist/index.html');
+        const usedRoutes = beRoutes.filter(r => feCalls.some(c => c.path === r.path || c.path?.endsWith(r.path) || r.path?.endsWith(c.path)));
+        const unusedRoutes = beRoutes.filter(r => !usedRoutes.includes(r));
+        const usedModels = dbModels.filter(m => beRoutes.some(r => r.file === m.file || r.file.toLowerCase().includes(m.modelName.toLowerCase())));
+        const unusedModels = dbModels.filter(m => !usedModels.includes(m));
+
+        const esc = (s) => (s || '').toString().replace(/[|\\*_]/g, '\\$&');
+
+        const lines = [];
+
+        lines.push(`# Architecture Report — visualise-it\n`);
+        lines.push(`> Generated on ${new Date().toISOString().slice(0, 10)} | ${files.length} source files scanned\n`);
+
+        lines.push(`---\n`);
+
+        // Overview
+        lines.push(`## 📊 Overview\n`);
+        lines.push(`| Metric | Count |`);
+        lines.push(`|--------|------:|`);
+        lines.push(`| Frontend API Calls | ${feCalls.length} |`);
+        lines.push(`| Backend Routes | ${beRoutes.length} |`);
+        lines.push(`| Database Models | ${dbModels.length} |`);
+        lines.push(`| Unused Routes | ${unusedRoutes.length} |`);
+        lines.push(`| Unused Models | ${unusedModels.length} |`);
+        lines.push(`| Database Types | ${[...new Set(dbModels.map(m => m.dbType || 'unknown'))].join(', ')} |`);
+        lines.push('');
+
+        // Backend Routes
+        lines.push(`## 🖥️ API Endpoints\n`);
+        const methodOrder = { GET: 0, POST: 1, PUT: 2, PATCH: 3, DELETE: 4, ALL: 5 };
+        const sortedRoutes = [...beRoutes].sort((a, b) => (methodOrder[a.method] || 9) - (methodOrder[b.method] || 9) || a.path.localeCompare(b.path));
+
+        lines.push(`| Method | Path | File | Status |`);
+        lines.push(`|--------|------|------|--------|`);
+        sortedRoutes.forEach(r => {
+            const isUsed = usedRoutes.includes(r);
+            lines.push(`| \`${r.method}\` | \`${r.path}\` | \`${esc(r.file.split('/').slice(-3).join('/'))}\` | ${isUsed ? '✅ Used' : '⚠️ Unused'} |`);
+        });
+        lines.push('');
+
+        // Frontend Calls
+        lines.push(`## 🖥️ Frontend API Calls\n`);
+        lines.push(`| Component | UI Element | Method | Path | File |`);
+        lines.push(`|-----------|------------|--------|------|------|`);
+        feCalls.sort((a, b) => (a.componentName || '').localeCompare(b.componentName || ''));
+        feCalls.forEach(c => {
+            lines.push(`| \`${esc(c.componentName || '?')}\` | ${c.uiElement || ''} | \`${c.method}\` | \`${c.path}\` | \`${esc(c.file.split('/').slice(-3).join('/'))}\` |`);
+        });
+        lines.push('');
+
+        // Database Models
+        lines.push(`## 🗄️ Database Models\n`);
+        dbModels.forEach(m => {
+            const dbIcon = m.dbType === 'mongo' ? '🍃' : m.dbType === 'sql' ? '📊' : m.dbType === 'postgresql' ? '🐘' : '🗄';
+            const isUsed = usedModels.includes(m);
+            lines.push(`### ${dbIcon} ${m.modelName} ${isUsed ? '' : '*(Unused)*'}`);
+            lines.push(`- **Type:** ${m.dbType || 'unknown'}`);
+            lines.push(`- **File:** \`${m.file}\``);
+            if (m.schema && typeof m.schema === 'object') {
+                lines.push(`- **Schema:**`);
+                Object.entries(m.schema).forEach(([key, val]) => {
+                    lines.push(`  - \`${key}\`: ${JSON.stringify(val)}`);
+                });
+            } else if (m.schema && typeof m.schema === 'string') {
+                lines.push(`- **Schema:** ${m.schema}`);
+            } else if (Array.isArray(m.schema)) {
+                lines.push(`- **Fields:** ${m.schema.join(', ')}`);
+            }
+            lines.push('');
+        });
+
+        // Dead Code
+        if (unusedRoutes.length > 0) {
+            lines.push(`## ⚠️ Dead Code — Unused Routes\n`);
+            lines.push(`These routes exist in the backend but no frontend calls match them:\n`);
+            unusedRoutes.forEach(r => lines.push(`- \`[${r.method}] ${r.path}\` — \`${r.file}\``));
+            lines.push('');
+        }
+        if (unusedModels.length > 0) {
+            lines.push(`## ⚠️ Dead Code — Unused Models\n`);
+            lines.push(`These models exist but no route references them:\n`);
+            unusedModels.forEach(m => lines.push(`- \`${m.modelName}\` — \`${m.file}\``));
+            lines.push('');
         }
 
-        if (!fs.existsSync(dashboardHtmlPath)) {
-            spinner.fail('Dashboard build not found. Cannot export HTML. Ensure internal builder has run.');
-            process.exit(1);
-        }
+        // Data Flow
+        lines.push(`## 🔗 Data Flow Map\n`);
+        lines.push(`Below is how frontend calls connect to backend routes and models:\n`);
+        feCalls.forEach(call => {
+            const matchedRoutes = sortedRoutes.filter(r => r.path === call.path || call.path?.endsWith(r.path) || r.path?.endsWith(call.path));
+            lines.push(`- **\`[${call.method}] ${call.path}\`** (${call.componentName})`);
+            matchedRoutes.forEach(r => lines.push(`  - → \`[${r.method}] ${r.path}\``));
+            const matchedModels = dbModels.filter(m => matchedRoutes.some(r => r.file === m.file || r.file.toLowerCase().includes(m.modelName.toLowerCase())));
+            matchedModels.forEach(m => lines.push(`    - → 📦 \`${m.modelName}\``));
+            if (matchedRoutes.length === 0) lines.push(`  - *(no matching route)*`);
+        });
+        lines.push('');
 
-        let html = fs.readFileSync(dashboardHtmlPath, 'utf-8');
-        const scriptInject = `<script>window.__INITIAL_GRAPH_DATA__ = ${JSON.stringify(graphData)};</script>`;
-        html = html.replace('</head>', `${scriptInject}</head>`);
+        lines.push(`---\n*Report generated by visualise-it v${pkg.version}*\n`);
 
-        const outPath = path.join(process.cwd(), 'visualizer-report.html');
-        fs.writeFileSync(outPath, html, 'utf-8');
+        const md = lines.join('\n');
+        const outPath = path.join(process.cwd(), 'architecture-report.md');
+        fs.writeFileSync(outPath, md, 'utf-8');
 
-        spinner.succeed(chalk.green(`Export complete! Saved highly-interactive offline map to: ${chalk.cyan(outPath)}`));
+        spinner.succeed(chalk.green(`Export complete! Saved architecture documentation to: ${chalk.cyan(outPath)}`));
+
+        const routeCount = sortedRoutes.length;
+        const usedRouteCount = usedRoutes.length;
+        const modelCount = dbModels.length;
+        spinner.info(chalk.cyan(`Routes: ${usedRouteCount}/${routeCount} used | Models: ${modelCount} found | Unused: ${unusedRoutes.length} routes, ${unusedModels.length} models`));
     });
 
 program.parse();
