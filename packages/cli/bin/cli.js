@@ -55,11 +55,20 @@ program
         let spinner = ora({ text: 'Scanning project files...', spinner: 'dots' }).start();
 
         const files = await glob('**/*.{js,jsx,ts,tsx,prisma,sql}', {
-            ignore: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**'],
+            ignore: [
+                '**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**',
+                '**/.next/**', '**/.git/**', '**/prisma/generated/**', '**/prisma/migrations/**',
+                '**/*.d.ts', '**/*.test.*', '**/*.spec.*', '**/e2e/**', '**/playwright/**'
+            ],
             absolute: true
         });
 
         spinner.succeed(chalk.green(`Found ${chalk.bold(files.length)} source files`));
+
+        if (files.length === 0) {
+            spinner.fail(chalk.red('No source files found. Are you in a valid project directory?'));
+            process.exit(1);
+        }
 
         const prog = makeProgress(files.length);
 
@@ -168,6 +177,14 @@ program
         }
 
         const PORT = 3000;
+        server.on('error', (err) => {
+            if (err.code === 'EADDRINUSE') {
+                console.log(chalk.yellow(`\nPort ${PORT} is already in use. Using port ${PORT + 1} instead.`));
+                server.listen(PORT + 1);
+            } else {
+                console.error(chalk.red(`\nServer error: ${err.message}`));
+            }
+        });
         server.listen(PORT, () => {
             console.log(chalk.blue(`Local dashboard running at http://localhost:${PORT}`));
             console.log(chalk.magenta(`Pulse Engine WebSocket listening for live traffic...`));
@@ -183,11 +200,20 @@ program
         let spinner = ora({ text: 'Scanning project files for static export...', spinner: 'dots' }).start();
 
         const files = await glob('**/*.{js,jsx,ts,tsx,prisma,sql}', {
-            ignore: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**'],
+            ignore: [
+                '**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**',
+                '**/.next/**', '**/.git/**', '**/prisma/generated/**', '**/prisma/migrations/**',
+                '**/*.d.ts', '**/*.test.*', '**/*.spec.*', '**/e2e/**', '**/playwright/**'
+            ],
             absolute: true
         });
 
         spinner.succeed(chalk.green(`Found ${chalk.bold(files.length)} source files`));
+
+        if (files.length === 0) {
+            spinner.fail(chalk.red('No source files found. Are you in a valid project directory?'));
+            process.exit(1);
+        }
 
         const prog = makeProgress(files.length);
 
