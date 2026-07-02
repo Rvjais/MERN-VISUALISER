@@ -1,7 +1,15 @@
 export function generateGraph(frontendCalls, backendRoutes, databaseModels, depGraph) {
     const nodes = [];
     const edges = [];
+    const MAX_TOTAL_EDGES = 5000;
     let idCounter = 1;
+    let totalEdges = 0;
+
+    function addEdge(edge) {
+        if (totalEdges >= MAX_TOTAL_EDGES) return;
+        edges.push(edge);
+        totalEdges++;
+    }
 
     const getId = (prefix) => `${prefix}_${idCounter++}`;
 
@@ -158,13 +166,13 @@ export function generateGraph(frontendCalls, backendRoutes, databaseModels, depG
 
         dbNodes.forEach(db => {
             if (doesImport(route.file, db.file) || route.file.toLowerCase().includes(db.name.toLowerCase())) {
-                edges.push({ id: `e_${id}-${db.id}`, source: id, target: db.id, animated: true, style: { stroke: '#444' }, data: { color: baseColor } });
+                addEdge({ id: `e_${id}-${db.id}`, source: id, target: db.id, animated: true, style: { stroke: '#444' }, data: { color: baseColor } });
             }
         });
 
         externalNodes.forEach(ext => {
             if (doesImport(route.file, ext.name)) {
-                edges.push({ id: `e_${id}-${ext.id}`, source: id, target: ext.id, animated: true, style: { stroke: '#888', strokeDasharray: '5,5' }, data: { color: '#ffd700' } });
+                addEdge({ id: `e_${id}-${ext.id}`, source: id, target: ext.id, animated: true, style: { stroke: '#888', strokeDasharray: '5,5' }, data: { color: '#ffd700' } });
             }
         });
     });
@@ -201,11 +209,6 @@ export function generateGraph(frontendCalls, backendRoutes, databaseModels, depG
 
         for (const candidate of candidates) {
             if (beRegex.test(candidate)) return true;
-            const feSegments = candidate.split('/').filter(Boolean);
-            const beSegments = be.split('/').filter(Boolean);
-            if (feSegments.length > 0 && beSegments.length > 0 && feSegments[0] === beSegments[0]) {
-                if (feSegments.length === beSegments.length) return true;
-            }
         }
         return false;
     }
@@ -242,7 +245,7 @@ export function generateGraph(frontendCalls, backendRoutes, databaseModels, depG
                     type: 'input',
                     style: { ...baseStyle, background: '#0a0a0a', color: '#00d4ff', border: `1px dashed #00d4ff` }
                 });
-                edges.push({ id: `e_${id}-${httpExtMap[domain]}`, source: id, target: httpExtMap[domain], animated: true, style: { stroke: '#00d4ff', strokeDasharray: '6,3' }, data: { color: '#00d4ff' } });
+                addEdge({ id: `e_${id}-${httpExtMap[domain]}`, source: id, target: httpExtMap[domain], animated: true, style: { stroke: '#00d4ff', strokeDasharray: '6,3' }, data: { color: '#00d4ff' } });
             } catch (e) { }
             return;
         }
@@ -260,11 +263,14 @@ export function generateGraph(frontendCalls, backendRoutes, databaseModels, depG
             style: { ...baseStyle, background: '#0a0a0a', color: baseColor, border: `1px solid ${baseColor}` }
         });
 
+        let edgeCount = 0;
         beNodes.forEach(be => {
+            if (edgeCount >= 10) return;
             const pathsMatch = pathMatchesRoute(call.path, be.path);
             const methodsMatch = be.method === call.method || be.method === 'ALL' || call.method === 'GET';
             if (pathsMatch && methodsMatch) {
-                edges.push({ id: `e_${id}-${be.id}`, source: id, target: be.id, animated: true, style: { stroke: '#444' }, data: { color: baseColor } });
+                addEdge({ id: `e_${id}-${be.id}`, source: id, target: be.id, animated: true, style: { stroke: '#444' }, data: { color: baseColor } });
+                edgeCount++;
             }
         });
     });

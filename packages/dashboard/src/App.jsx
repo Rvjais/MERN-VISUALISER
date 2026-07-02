@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import ReactFlow, { ReactFlowProvider, useReactFlow, Background, Controls, MiniMap, applyNodeChanges, applyEdgeChanges } from 'reactflow';
 import { io } from 'socket.io-client';
 import SidePanel from './components/SidePanel';
@@ -6,8 +6,6 @@ import BootScreen from './components/BootScreen';
 import 'reactflow/dist/style.css';
 import './index.css';
 
-// Positions are now set directly by the mapper in strict 3 columns.
-// No Dagre needed — just pass positions through.
 const applyPositions = (nodes, edges) => ({ nodes, edges });
 
 function FlowSystem() {
@@ -22,23 +20,31 @@ function FlowSystem() {
   const [mongoUri, setMongoUri] = useState('');
   const [mongoLoading, setMongoLoading] = useState(false);
   const [showBoot, setShowBoot] = useState(true);
+  const [rendering, setRendering] = useState(true);
 
   const { setCenter } = useReactFlow();
 
+  const isLargeGraph = useMemo(() => nodes.length > 200 || edges.length > 1000, [nodes.length, edges.length]);
+
   useEffect(() => {
-    if (window.__INITIAL_GRAPH_DATA__) {
-      const data = window.__INITIAL_GRAPH_DATA__;
+    (async () => {
+      let data;
+      if (window.__INITIAL_GRAPH_DATA__) {
+        data = window.__INITIAL_GRAPH_DATA__;
+      } else {
+        try {
+          const res = await fetch('http://localhost:3000/api/graph');
+          data = await res.json();
+        } catch { setLoading(false); setRendering(false); return; }
+      }
       const { nodes: ln, edges: le } = applyPositions(data.nodes || [], data.edges || []);
       setNodes(ln); setEdges(le); setOriginalEdges(le); setLoading(false);
-      return;
-    }
-    fetch('http://localhost:3000/api/graph')
-      .then(res => res.json())
-      .then(data => {
-        const { nodes: ln, edges: le } = applyPositions(data.nodes || [], data.edges || []);
-        setNodes(ln); setEdges(le); setOriginalEdges(le); setLoading(false);
-      })
-      .catch(() => setLoading(false));
+      // Defer React Flow render for large graphs so boot screen shows
+      if (ln.length > 200 || le.length > 1000) {
+        await new Promise(r => setTimeout(r, 100));
+      }
+      setRendering(false);
+    })();
   }, []);
 
   useEffect(() => {
@@ -126,9 +132,9 @@ function FlowSystem() {
     onNodeClick(null, node);
   }, [setCenter, onNodeClick]);
 
-  if (loading) return (
+  if (loading || rendering) return (
     <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', fontFamily: 'monospace', background: '#000' }}>
-      <div style={{ fontSize: '1.5rem', color: '#00ff41', textShadow: '0 0 5px #00ff41' }}>Initializing Observability Core...</div>
+      <div style={{ fontSize: '1.5rem', color: '#00ff41', textShadow: '0 0 5px #00ff41' }}>{rendering ? 'Rendering architecture graph...' : 'Initializing Observability Core...'}</div>
     </div>
   );
 
@@ -222,10 +228,16 @@ function FlowSystem() {
         zoomOnScroll={false}
         zoomOnPinch={true}
         panOnScrollMode="free"
+        nodesDraggable={!isLargeGraph}
+        nodesConnectable={false}
+        elementsSelectable={true}
+        minZoom={0.1}
+        maxZoom={2}
+        defaultEdgeOptions={isLargeGraph ? { animated: false, style: { stroke: '#444' } } : undefined}
       >
         <Background color="#111" gap={16} variant="dots" />
         <Controls style={{ background: '#0a0a0a', border: '1px solid #00ff41' }} />
-        <MiniMap style={{ background: '#0a0a0a', border: '1px solid #00ff41' }} maskColor="rgba(0,0,0,0.7)" nodeColor="#00ff41" />
+        {!isLargeGraph && <MiniMap style={{ background: '#0a0a0a', border: '1px solid #00ff41' }} maskColor="rgba(0,0,0,0.7)" nodeColor="#00ff41" />}
       </ReactFlow>
     </div>
   );

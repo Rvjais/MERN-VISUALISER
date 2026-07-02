@@ -1,6 +1,6 @@
 {
     "name": "visualise-it",
-    "version": "2.0.2",
+    "version": "2.0.3",
     "description": "Universal full-stack architecture visualizer for any tech stack",
     "main": "src/index.js",
     "bin": {
